@@ -2,7 +2,7 @@
 
 ## Status
 
-Open
+Complete
 
 ## Depends on
 
@@ -36,5 +36,19 @@ Record the configure command, build command, test output summary, and commit has
 
 ## Outcome
 
-Pending implementation.
+The foundation was introduced in commit `7d86c0d` and completed in commit
+`ce8dee6`. GoogleTest is pinned to commit
+`063de7e9578f82b369302001269680b4b1553359`. The root README now contains
+the exact build commands.
 
+Verified from a clean build directory in the Ticket 001 completion worktree:
+
+```bash
+cmake -S Project -B Project/build -DAGENT_STORAGE_BUILD_TESTS=ON -DCMAKE_CXX_FLAGS=-Werror
+cmake --build Project/build -j2
+ctest --test-dir Project/build --output-on-failure
+```
+
+Configure and build succeeded with warnings treated as errors. CTest passed:
+1/1 tests. The foundation PR reviewed intentional files only; generated build
+files remain ignored.

@@ -29,11 +29,19 @@ else()
 endif()
 
 if(AGENT_STORAGE_BUILD_TESTS)
+    include(FetchContent)
+    FetchContent_Declare(
+        googletest
+        URL https://github.com/google/googletest/archive/063de7e9578f82b369302001269680b4b1553359.tar.gz
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    )
+    FetchContent_MakeAvailable(googletest)
+
     add_executable(agent_storage_smoke_test
         tests/smoke_test.cpp
     )
 
-    target_link_libraries(agent_storage_smoke_test PRIVATE agent_storage)
+    target_link_libraries(agent_storage_smoke_test PRIVATE agent_storage GTest::gtest_main)
 
     add_test(
         NAME agent_storage_smoke_test

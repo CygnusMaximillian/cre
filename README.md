@@ -12,6 +12,7 @@ ctest --test-dir Project/build --output-on-failure
 
 The first configure downloads a pinned GoogleTest release when tests are enabled.
 See [Project/BUILDING.md](Project/BUILDING.md) for build details.
+The current page layout is documented in [Project/PAGE_FORMAT.md](Project/PAGE_FORMAT.md).
 
 ## 1. Product definition
 

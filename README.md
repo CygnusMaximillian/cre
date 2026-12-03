@@ -1,5 +1,18 @@
 # Product Requirements Document
 
+## Build and test
+
+From the repository root, with CMake 3.20 or newer and a C++20 compiler:
+
+```bash
+cmake -S Project -B Project/build -DAGENT_STORAGE_BUILD_TESTS=ON
+cmake --build Project/build
+ctest --test-dir Project/build --output-on-failure
+```
+
+The first configure downloads a pinned GoogleTest release when tests are enabled.
+See [Project/BUILDING.md](Project/BUILDING.md) for build details.
+
 ## 1. Product definition
 
 This project is a learning and portfolio prototype of a tiered storage engine. It is not intended to replace Neon, Snowflake, ClickHouse, or a general-purpose database. Its purpose is to demonstrate database internals, reliability, cloud storage integration, performance analysis, and an AI-infrastructure workload.
@@ -148,4 +161,3 @@ Agent-context API, deterministic fake agent, predictor, comparison benchmarks, c
 ## 10. Success narrative
 
 The final story is: “I built a small durable tiered storage engine, then used it to test whether transparent access prediction and explicit agent-workload hints can reduce the tail latency of resuming cold agent context.”
-

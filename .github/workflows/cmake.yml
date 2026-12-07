@@ -1,0 +1,19 @@
+name: CMake and CTest
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S Project -B Project/build -DAGENT_STORAGE_BUILD_TESTS=ON -DCMAKE_CXX_FLAGS=-Werror
+      - name: Build
+        run: cmake --build Project/build -j2
+      - name: Test
+        run: ctest --test-dir Project/build --output-on-failure

@@ -15,6 +15,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(agent_storage
+    src/page.cpp
     src/storage_engine.cpp
 )
 
@@ -47,4 +48,10 @@ if(AGENT_STORAGE_BUILD_TESTS)
         NAME agent_storage_smoke_test
         COMMAND agent_storage_smoke_test
     )
+
+    add_executable(agent_storage_page_test
+        tests/page_test.cpp
+    )
+    target_link_libraries(agent_storage_page_test PRIVATE agent_storage GTest::gtest_main)
+    add_test(NAME agent_storage_page_test COMMAND agent_storage_page_test)
 endif()

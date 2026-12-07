@@ -10,7 +10,9 @@ Start each ticket branch from the current `dev` branch, using a name such as
    wait for the CMake/CTest check before merging.
 3. Once the integrated work meets its ticket acceptance criteria, open a pull
    request from `dev` into `main`. Review and test that release before merging.
-4. Delete merged ticket branches after their commits are reachable from `dev`
+4. After the release merges, bring the new `main` merge commit back into `dev`
+   through a pull request. This keeps `dev` current for the next release check.
+5. Delete merged ticket branches after their commits are reachable from `dev`
    or `main`. Keep unmerged work until it is accounted for.
 
 Local verification from the repository root:

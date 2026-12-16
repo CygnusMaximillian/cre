@@ -17,6 +17,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(agent_storage
     src/page.cpp
     src/storage_engine.cpp
+    src/disk_manager.cpp
 )
 
 target_include_directories(agent_storage

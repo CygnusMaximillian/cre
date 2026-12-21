@@ -1,6 +1,7 @@
 #pragma once
 
 #include "./disk_manager.h"
+#include "./lru_replacer.h"
 #include <vector>
 #include <unordered_map>
 #include <cstddef>
@@ -14,7 +15,6 @@
 
 namespace agent_storage {
 
-  using FrameId = std::size_t;
   class Frame {
     std::optional<Page> page{};
     std::uint32_t pin_count{0};
@@ -61,6 +61,13 @@ namespace agent_storage {
       return dirty;
     }
 
+    // Drops the resident page, if any, and resets the pin count and dirty flag.
+    void reset() noexcept {
+      page.reset();
+      pin_count = 0;
+      dirty = false;
+    }
+
     void mark_clean(){
       if(is_empty()) throw std::logic_error("page is empty so cannot mark it clean");
       dirty = false;
@@ -82,10 +89,11 @@ namespace agent_storage {
     DiskManager& diskmanager;
     std::vector<Frame> frames;
     std::unordered_map<PageId,FrameId> pageTable;
+    LruReplacer replacer;
 
     public:
     BufferPool(DiskManager& diskmanager, std::size_t capacity)
-        : diskmanager(diskmanager), frames(capacity) {
+        : diskmanager(diskmanager), frames(capacity), replacer(capacity) {
           if(capacity == 0) throw std::invalid_argument("Not valid argument for capacity");
           pageTable.reserve(capacity);
         }
@@ -111,29 +119,40 @@ namespace agent_storage {
       if (const auto frame_id = find_frame(page_id)) {
         Frame& frame = frames[*frame_id];
         frame.pin();
+        // A pinned frame cannot be evicted.
+        replacer.pin(*frame_id);
         return frame.get_mutable_page();
       }
 
-      const auto empty_frame_id = find_empty_frame();
-      if (!empty_frame_id) {
-        throw std::runtime_error("No empty frame found");
-      }
+      // Find a frame before touching the disk so a pool with no evictable
+      // frame fails without evicting anything.
+      const FrameId frame_id = find_available_frame();
 
       const Page page = diskmanager.read_page(page_id);
       if (page.id() != page_id) {
         throw std::runtime_error("Disk page ID mismatch");
       }
 
-      return install_page(*empty_frame_id, page);
+      // The read succeeded, so it is safe to reuse a victim frame now.
+      prepare_frame(frame_id);
+      return install_page(frame_id, page);
     }
 
     [[nodiscard]] Page& new_page() {
-      const auto frame_id = find_empty_frame();
-      if (!frame_id) throw std::runtime_error("Cannot create new page because no empty frame");
+      // Confirm a frame is available before allocating, so a pool whose
+      // frames are all pinned never grows the database file.
+      const FrameId frame_id = find_available_frame();
+
+      // If the chosen frame holds a dirty victim, write it back before
+      // allocating so a failed write-back does not grow the database file.
+      // The victim itself stays resident until allocation succeeds.
+      flush_victim_if_dirty(frame_id);
 
       const PageId new_page_id = diskmanager.allocate_page();
       const Page new_page(new_page_id);
-      return install_page(*frame_id, new_page);
+
+      prepare_frame(frame_id);
+      return install_page(frame_id, new_page);
     }
 
     void unpin_page(PageId page_id, bool is_dirty) {
@@ -142,7 +161,14 @@ namespace agent_storage {
         throw std::logic_error("No frame has this page so cannot unpin");
       }
 
-      frames[*frame_id].unpin(is_dirty);
+      Frame& frame = frames[*frame_id];
+      frame.unpin(is_dirty);
+
+      // The frame becomes evictable, as the most recently used candidate,
+      // only when its last pin is released.
+      if (!frame.is_pinned()) {
+        replacer.unpin(*frame_id);
+      }
     }
 
     void flush_page(PageId page_id) {
@@ -186,6 +212,47 @@ namespace agent_storage {
     }
 
     private:
+    // Returns an empty frame, or otherwise the least recently used evictable
+    // frame, without changing any state. Throws if every frame is pinned.
+    [[nodiscard]] FrameId find_available_frame() const {
+      if (const auto empty_frame_id = find_empty_frame()) {
+        return *empty_frame_id;
+      }
+      if (const auto victim_id = replacer.victim()) {
+        return *victim_id;
+      }
+      throw std::runtime_error("No empty or evictable frame available");
+    }
+
+    // Writes back a dirty victim without evicting it. Does nothing for an
+    // empty or clean frame.
+    void flush_victim_if_dirty(FrameId frame_id) {
+      Frame& frame = frames[frame_id];
+      if (frame.is_empty() || !frame.is_dirty()) {
+        return;
+      }
+      diskmanager.write_page(frame.get_page());
+      diskmanager.flush();
+      frame.mark_clean();
+    }
+
+    // Makes frame_id empty and ready for install_page. An empty frame needs
+    // no work. A victim frame is flushed first if it is dirty; only after the
+    // write and sync succeed is it removed from the page table, the replacer,
+    // and reset. If flushing throws, the victim stays resident and unchanged.
+    void prepare_frame(FrameId frame_id) {
+      Frame& frame = frames[frame_id];
+      if (frame.is_empty()) {
+        return;
+      }
+
+      flush_victim_if_dirty(frame_id);
+
+      pageTable.erase(frame.get_page().id());
+      replacer.pin(frame_id);
+      frame.reset();
+    }
+
     [[nodiscard]] Page& install_page(FrameId frame_id, const Page& page) {
       if (frame_id >= frames.size()) {
         throw std::out_of_range("Frame ID out of range");

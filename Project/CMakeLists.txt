@@ -55,4 +55,10 @@ if(AGENT_STORAGE_BUILD_TESTS)
     )
     target_link_libraries(agent_storage_page_test PRIVATE agent_storage GTest::gtest_main)
     add_test(NAME agent_storage_page_test COMMAND agent_storage_page_test)
+
+    add_executable(agent_storage_buffer_pool_test
+        tests/buffer_pool_test.cpp
+    )
+    target_link_libraries(agent_storage_buffer_pool_test PRIVATE agent_storage GTest::gtest_main)
+    add_test(NAME agent_storage_buffer_pool_test COMMAND agent_storage_buffer_pool_test)
 endif()
